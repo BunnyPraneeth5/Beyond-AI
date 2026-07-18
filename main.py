@@ -15,6 +15,7 @@ import logging
 import asyncio
 from typing import List
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -118,9 +119,14 @@ def parse_gemini_response(response_text: str) -> dict:
             "escalate": True
         }
 
-@app.get("/")
-def health_check():
-    return {"status": "ok"}
+@app.get("/", response_class=HTMLResponse)
+def serve_index():
+    try:
+        with open("index.html", "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read(), status_code=200)
+    except Exception as e:
+        logger.error(f"Error reading index.html: {e}")
+        return HTMLResponse(content="<h3>Error loading chat interface</h3>", status_code=500)
 
 @app.post("/chat")
 async def chat(request: ChatRequest):

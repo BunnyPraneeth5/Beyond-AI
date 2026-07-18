@@ -59,17 +59,17 @@ You can set up your Gemini API key in two ways:
   export GEMINI_API_KEY="your_actual_api_key"
   ```
 
-### 3. Run the Backend
-Start the FastAPI server using Uvicorn:
+### 3. Run the Application
+Start the FastAPI server:
 ```bash
 uvicorn main:app --reload
 ```
-The server will start on `http://localhost:8000`. You can test that it is running by visiting the health check in your browser: `http://localhost:8000/` which should return `{"status": "ok"}`.
+The server will run on `http://localhost:8000`.
 
-### 4. Run the Frontend
-Since the frontend is built in a single vanilla HTML/JS/CSS file, there are no build steps:
-1. Double-click or open `index.html` directly in your web browser (Chrome, Edge, Safari, Firefox).
-2. Alternatively, if you have VS Code, you can use the **Live Server** extension, or run a quick python server in the root directory: `python -m http.server 8080` and open `http://localhost:8080`.
+### 4. Access the Chat Interface
+You can access the frontend in two ways:
+1. **Directly from Server (Recommended)**: Open your browser and go to `http://localhost:8000/`. The backend will serve the chat interface directly.
+2. **Local File Opening**: Open the `index.html` file directly in your browser. It will connect to the backend at `http://localhost:8000/` automatically.
 
 ---
 

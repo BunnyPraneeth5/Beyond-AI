@@ -516,7 +516,9 @@
     </div>
 
     <script>
-        const API_URL = "http://localhost:8000/chat";
+        const API_URL = window.location.protocol === "file:" || window.location.hostname === "" 
+            ? "http://localhost:8000/chat" 
+            : "/chat";
         // Local history mapped to backend format
         let messageHistory = [
             { role: "assistant", content: "Hello! I'm your automated assistant. How can I help you with your order or service today?" }

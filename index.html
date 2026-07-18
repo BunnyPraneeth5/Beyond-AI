@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mood-Aware Support Chat</title>
+    <!-- Google Fonts for premium typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-page: #0b0f19;
+            --bg-card: #111827;
+            --bg-input: #1f2937;
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --primary-accent: #6366f1;
+            --primary-hover: #4f46e5;
+            
+            --color-calm: #10b981;
+            --color-tense: #f59e0b;
+            --color-frustrated: #ef4444;
+            
+            --bg-user-bubble: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            --bg-bot-bubble: #1f2937;
+            --border-card: #374151;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow: hidden;
+            background-image: 
+                radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%), 
+                radial-gradient(at 50% 0%, hsla(225,39%,30%,0.2) 0, transparent 50%),
+                radial-gradient(at 100% 0%, hsla(339,49%,30%,0.1) 0, transparent 50%);
+        }
+
+        /* Widget Container */
+        .widget-container {
+            background-color: var(--bg-card);
+            width: 100%;
+            max-width: 500px;
+            height: 780px;
+            border-radius: 24px;
+            border: 1px solid var(--border-card);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Escalation Banner */
+        .escalation-banner {
+            background-color: rgba(239, 68, 68, 0.15);
+            border-bottom: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            padding: 10px 16px;
+            display: none; /* Controlled by JS */
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            font-size: 14px;
+            animation: slideDown 0.3s ease-out forwards;
+            z-index: 10;
+        }
+
+        @keyframes slideDown {
+            from { transform: translateY(-100%); }
+            to { transform: translateY(0); }
+        }
+
+        /* Widget Header */
+        .widget-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-card);
+            background-color: rgba(17, 24, 39, 0.8);
+            backdrop-filter: blur(10px);
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .agent-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .agent-status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #10b981;
+            box-shadow: 0 0 8px #10b981;
+        }
+
+        .agent-name {
+            font-weight: 700;
+            font-size: 16px;
+            letter-spacing: -0.5px;
+        }
+
+        .reset-btn {
+            background: none;
+            border: 1px solid var(--border-card);
+            color: var(--text-secondary);
+            padding: 6px 12px;
+            font-size: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .reset-btn:hover {
+            color: var(--text-primary);
+            border-color: var(--text-secondary);
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        /* Frustration Meter styling */
+        .meter-container {
+            background-color: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 12px 16px;
+            border-radius: 16px;
+        }
+
+        .meter-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+
+        .meter-title {
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-label {
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .label-calm {
+            color: var(--color-calm);
+            background-color: rgba(16, 185, 129, 0.1);
+        }
+
+        .label-tense {
+            color: var(--color-tense);
+            background-color: rgba(245, 158, 11, 0.1);
+        }
+
+        .label-frustrated {
+            color: var(--color-frustrated);
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+
+        .meter-bar-bg {
+            background-color: rgba(255, 255, 255, 0.1);
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .meter-bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 4px;
+            transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.4s ease;
+        }
+
+        .fill-calm {
+            background-color: var(--color-calm);
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.4);
+        }
+
+        .fill-tense {
+            background-color: var(--color-tense);
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+        }
+
+        .fill-frustrated {
+            background-color: var(--color-frustrated);
+            box-shadow: 0 0 16px rgba(239, 68, 68, 0.6);
+        }
+
+        /* Chat Messages Area */
+        .chat-messages {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            scroll-behavior: smooth;
+        }
+
+        /* Webkit scrollbar styling */
+        .chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chat-messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-messages::-webkit-scrollbar-thumb {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .message-row {
+            display: flex;
+            width: 100%;
+            animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes popIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .message-row.user {
+            justify-content: flex-end;
+        }
+
+        .message-row.assistant {
+            justify-content: flex-start;
+        }
+
+        .message-bubble {
+            max-width: 80%;
+            padding: 12px 18px;
+            font-size: 14px;
+            line-height: 1.5;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .user .message-bubble {
+            background: var(--bg-user-bubble);
+            color: #ffffff;
+            border-radius: 18px 18px 2px 18px;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.25);
+        }
+
+        .assistant .message-bubble {
+            background-color: var(--bg-bot-bubble);
+            color: var(--text-primary);
+            border-radius: 18px 18px 18px 2px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Handoff/Escalation Card */
+        .handoff-card {
+            width: 100%;
+            background-color: rgba(239, 68, 68, 0.07);
+            border: 1.5px dashed var(--color-frustrated);
+            border-radius: 16px;
+            padding: 16px;
+            color: var(--text-primary);
+            animation: pulseCard 2s infinite ease-in-out, popIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            box-shadow: 0 10px 25px -5px rgba(239, 68, 68, 0.15);
+        }
+
+        @keyframes pulseCard {
+            0%, 100% { border-color: rgba(239, 68, 68, 0.4); background-color: rgba(239, 68, 68, 0.05); }
+            50% { border-color: rgba(239, 68, 68, 1); background-color: rgba(239, 68, 68, 0.1); }
+        }
+
+        .handoff-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #fca5a5;
+            font-weight: 700;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+
+        .handoff-body {
+            font-size: 14px;
+            line-height: 1.5;
+            background-color: rgba(0, 0, 0, 0.2);
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            margin-bottom: 10px;
+        }
+
+        .handoff-body strong {
+            display: block;
+            margin-bottom: 4px;
+            color: #fca5a5;
+        }
+
+        .handoff-footer {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-style: italic;
+            text-align: center;
+        }
+
+        /* Typing Indicator */
+        .typing-indicator-row {
+            display: none;
+            justify-content: flex-start;
+        }
+
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background-color: var(--bg-bot-bubble);
+            padding: 12px 18px;
+            border-radius: 18px 18px 18px 2px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--text-secondary);
+            border-radius: 50%;
+            animation: typingBounce 1.4s infinite ease-in-out;
+        }
+
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1.1) translateY(-6px); opacity: 1; }
+        }
+
+        /* Input Area styling */
+        .widget-input-area {
+            padding: 20px;
+            border-top: 1px solid var(--border-card);
+            background-color: rgba(17, 24, 39, 0.8);
+            backdrop-filter: blur(10px);
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 10px;
+            position: relative;
+        }
+
+        .chat-input {
+            flex-grow: 1;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-card);
+            color: var(--text-primary);
+            padding: 14px 18px;
+            border-radius: 16px;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .chat-input:focus:not(:disabled) {
+            border-color: var(--primary-accent);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+
+        .chat-input:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            background-color: #111827;
+            border-color: rgba(255, 255, 255, 0.05);
+        }
+
+        .send-btn {
+            background-color: var(--primary-accent);
+            color: #ffffff;
+            border: none;
+            width: 48px;
+            height: 48px;
+            border-radius: 16px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background-color 0.2s, transform 0.1s;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
+        }
+
+        .send-btn:hover:not(:disabled) {
+            background-color: var(--primary-hover);
+        }
+
+        .send-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background-color: var(--border-card);
+            box-shadow: none;
+        }
+
+        .send-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+            transform: translateX(1px);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="widget-container">
+        <!-- Escalation Banner -->
+        <div id="escalation-banner" class="escalation-banner">
+            <span>🚨</span>
+            <span>Escalating to human agent (Frustration Triggered)</span>
+        </div>
+
+        <!-- Widget Header -->
+        <div class="widget-header">
+            <div class="header-top">
+                <div class="agent-info">
+                    <span class="agent-status-dot"></span>
+                    <span class="agent-name">Support AI</span>
+                </div>
+                <button id="reset-btn" class="reset-btn" onclick="resetChat()">Reset Demo</button>
+            </div>
+
+            <!-- Frustration Meter -->
+            <div class="meter-container">
+                <div class="meter-meta">
+                    <span class="meter-title">Real-Time Mood Tracker</span>
+                    <span id="meter-status-label" class="status-label label-calm">🙂 Calm (0%)</span>
+                </div>
+                <div class="meter-bar-bg">
+                    <div id="meter-bar-fill" class="meter-bar-fill fill-calm" style="width: 0%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Messages Area -->
+        <div id="chat-messages" class="chat-messages">
+            <!-- Initial Greeting -->
+            <div class="message-row assistant">
+                <div class="message-bubble">
+                    Hello! I'm your automated assistant. How can I help you with your order or service today?
+                </div>
+            </div>
+            
+            <!-- Typing Indicator (hidden initially) -->
+            <div id="typing-row" class="message-row assistant typing-indicator-row">
+                <div class="typing-indicator">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="widget-input-area">
+            <div class="input-wrapper">
+                <input 
+                    type="text" 
+                    id="message-input" 
+                    class="chat-input" 
+                    placeholder="Type your message here..." 
+                    onkeydown="handleKeyDown(event)"
+                    autocomplete="off"
+                >
+                <button id="send-btn" class="send-btn" onclick="sendMessage()">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:8000/chat";
+        // Local history mapped to backend format
+        let messageHistory = [
+            { role: "assistant", content: "Hello! I'm your automated assistant. How can I help you with your order or service today?" }
+        ];
+
+        function handleKeyDown(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function appendMessage(role, text) {
+            const chatMessages = document.getElementById("chat-messages");
+            const typingRow = document.getElementById("typing-row");
+            
+            const row = document.createElement("div");
+            row.className = `message-row ${role}`;
+            
+            const bubble = document.createElement("div");
+            bubble.className = "message-bubble";
+            bubble.textContent = text;
+            
+            row.appendChild(bubble);
+            
+            // Insert before typing indicator so typing row is always at the bottom
+            chatMessages.insertBefore(row, typingRow);
+            
+            // Scroll to bottom
+            chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: 'smooth' });
+        }
+
+        function appendHandoffCard(summary) {
+            const chatMessages = document.getElementById("chat-messages");
+            const typingRow = document.getElementById("typing-row");
+            
+            const card = document.createElement("div");
+            card.className = "handoff-card";
+            
+            card.innerHTML = `
+                <div class="handoff-header">
+                    <span>🚨</span>
+                    <span>System Action: Escalating to Human</span>
+                </div>
+                <div class="handoff-body">
+                    <strong>Handoff Summary:</strong>
+                    ${summary}
+                </div>
+                <div class="handoff-footer">
+                    A customer representative is reviewing this summary and will be with you shortly.
+                </div>
+            `;
+            
+            chatMessages.insertBefore(card, typingRow);
+            chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: 'smooth' });
+        }
+
+        function showSystemError(errMessage) {
+            const chatMessages = document.getElementById("chat-messages");
+            const typingRow = document.getElementById("typing-row");
+            
+            const row = document.createElement("div");
+            row.className = "message-row assistant";
+            
+            const bubble = document.createElement("div");
+            bubble.className = "message-bubble";
+            bubble.style.border = "1px solid rgba(239, 68, 68, 0.4)";
+            bubble.style.color = "#fca5a5";
+            bubble.style.backgroundColor = "rgba(239, 68, 68, 0.05)";
+            bubble.textContent = `⚠️ ${errMessage}`;
+            
+            row.appendChild(bubble);
+            chatMessages.insertBefore(row, typingRow);
+            chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: 'smooth' });
+        }
+
+        function showTypingIndicator() {
+            document.getElementById("typing-row").style.display = "flex";
+            const chatMessages = document.getElementById("chat-messages");
+            chatMessages.scrollTo({ top: chatMessages.scrollHeight, behavior: 'smooth' });
+        }
+
+        function hideTypingIndicator() {
+            document.getElementById("typing-row").style.display = "none";
+        }
+
+        function updateFrustrationMeter(score) {
+            const fill = document.getElementById("meter-bar-fill");
+            const label = document.getElementById("meter-status-label");
+            
+            const percentage = Math.round(score * 100);
+            fill.style.width = `${percentage}%`;
+            
+            // Clean up classes
+            fill.className = "meter-bar-fill";
+            label.className = "status-label";
+            
+            if (score <= 0.4) {
+                fill.classList.add("fill-calm");
+                label.classList.add("label-calm");
+                label.innerHTML = `🙂 Calm (${percentage}%)`;
+            } else if (score <= 0.7) {
+                fill.classList.add("fill-tense");
+                label.classList.add("label-tense");
+                label.innerHTML = `😐 Tense (${percentage}%)`;
+            } else {
+                fill.classList.add("fill-frustrated");
+                label.classList.add("label-frustrated");
+                label.innerHTML = `😠 Frustrated (${percentage}%)`;
+            }
+        }
+
+        function triggerEscalation(summary) {
+            // Show escalation banner
+            document.getElementById("escalation-banner").style.display = "flex";
+            
+            // Disable inputs
+            const input = document.getElementById("message-input");
+            input.disabled = true;
+            input.placeholder = "Live chat handoff in progress...";
+            document.getElementById("send-btn").disabled = true;
+            
+            // Change top status dot to red/pulsing
+            document.querySelector(".agent-status-dot").style.backgroundColor = "#ef4444";
+            document.querySelector(".agent-status-dot").style.boxShadow = "0 0 8px #ef4444";
+            
+            // Append Handoff card
+            appendHandoffCard(summary);
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById("message-input");
+            const sendBtn = document.getElementById("send-btn");
+            const text = input.value.trim();
+            
+            if (!text) return;
+            
+            // Add user message in UI and history
+            appendMessage("user", text);
+            messageHistory.push({ role: "user", content: text });
+            
+            // Clear input and show typing loader
+            input.value = "";
+            input.disabled = true;
+            sendBtn.disabled = true;
+            showTypingIndicator();
+            
+            try {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ history: messageHistory })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`Server returned error code: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                hideTypingIndicator();
+                
+                const { reply, frustration_score, escalate } = data;
+                
+                // Update meter
+                updateFrustrationMeter(frustration_score);
+                
+                if (escalate) {
+                    triggerEscalation(reply);
+                } else {
+                    // Re-enable input for next turn
+                    input.disabled = false;
+                    sendBtn.disabled = false;
+                    input.focus();
+                    
+                    // Add AI response to UI and history
+                    appendMessage("assistant", reply);
+                    messageHistory.push({ role: "assistant", content: reply });
+                }
+            } catch (err) {
+                hideTypingIndicator();
+                console.error(err);
+                
+                // Re-enable inputs on error so user can retry
+                input.disabled = false;
+                sendBtn.disabled = false;
+                input.focus();
+                
+                showSystemError("Connection failed or server offline. Double check uvicorn server at localhost:8000");
+            }
+        }
+
+        function resetChat() {
+            // Restore input fields
+            const input = document.getElementById("message-input");
+            input.disabled = false;
+            input.value = "";
+            input.placeholder = "Type your message here...";
+            document.getElementById("send-btn").disabled = false;
+            
+            // Restore status indicator dot
+            document.querySelector(".agent-status-dot").style.backgroundColor = "#10b981";
+            document.querySelector(".agent-status-dot").style.boxShadow = "0 0 8px #10b981";
+            
+            // Hide banner
+            document.getElementById("escalation-banner").style.display = "none";
+            
+            // Reset frustration meter
+            updateFrustrationMeter(0.0);
+            
+            // Reset message history
+            messageHistory = [
+                { role: "assistant", content: "Hello! I'm your automated assistant. How can I help you with your order or service today?" }
+            ];
+            
+            // Re-render message area
+            const chatMessages = document.getElementById("chat-messages");
+            chatMessages.innerHTML = `
+                <div class="message-row assistant">
+                    <div class="message-bubble">
+                        Hello! I'm your automated assistant. How can I help you with your order or service today?
+                    </div>
+                </div>
+                <div id="typing-row" class="message-row assistant typing-indicator-row">
+                    <div class="typing-indicator">
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                    </div>
+                </div>
+            `;
+            
+            input.focus();
+        }
+    </script>
+</body>
+</html>

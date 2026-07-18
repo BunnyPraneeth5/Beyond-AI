@@ -42,7 +42,7 @@ RATE_LIMIT_WINDOW = 60  # seconds
 RATE_LIMIT_MAX_REQUESTS = 15  # requests per minute
 request_history_by_ip = defaultdict(list)
 
-app = FastAPI(title="Mood-Aware Support Reply")
+app = FastAPI(title="Dhamu Customer Support AI")
 
 # Enable CORS for local testing
 app.add_middleware(

@@ -443,6 +443,22 @@
             fill: currentColor;
             transform: translateX(1px);
         }
+
+        /* PC and Mobile Viewport Optimizations */
+        @media (max-width: 540px) {
+            body {
+                padding: 0;
+                align-items: flex-start;
+                overflow: hidden;
+            }
+            .widget-container {
+                max-width: 100%;
+                height: 100vh;
+                height: 100dvh;
+                border-radius: 0;
+                border: none;
+            }
+        }
     </style>
 </head>
 <body>
@@ -459,7 +475,7 @@
             <div class="header-top">
                 <div class="agent-info">
                     <span class="agent-status-dot"></span>
-                    <span class="agent-name">Support AI</span>
+                    <span class="agent-name">Dhamu Customer Support AI</span>
                 </div>
                 <button id="reset-btn" class="reset-btn" onclick="resetChat()">Reset Demo</button>
             </div>

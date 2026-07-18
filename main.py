@@ -10,11 +10,13 @@
 
 import os
 import re
+import time
 import json
 import logging
 import asyncio
+from collections import defaultdict
 from typing import List
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -34,6 +36,11 @@ if not api_key:
 else:
     genai.configure(api_key=api_key)
     logger.info("Gemini API key configured successfully.")
+
+# Rate limiting state
+RATE_LIMIT_WINDOW = 60  # seconds
+RATE_LIMIT_MAX_REQUESTS = 15  # requests per minute
+request_history_by_ip = defaultdict(list)
 
 app = FastAPI(title="Mood-Aware Support Reply")
 
@@ -129,7 +136,33 @@ def serve_index():
         return HTMLResponse(content="<h3>Error loading chat interface</h3>", status_code=500)
 
 @app.post("/chat")
-async def chat(request: ChatRequest):
+async def chat(chat_request: ChatRequest, request: Request):
+    # Rate limiting check
+    now = time.time()
+    ip = request.client.host
+    
+    # Clean up old timestamps
+    request_history_by_ip[ip] = [t for t in request_history_by_ip[ip] if now - t < RATE_LIMIT_WINDOW]
+    
+    if len(request_history_by_ip[ip]) >= RATE_LIMIT_MAX_REQUESTS:
+        logger.warning(f"Rate limit reached for IP: {ip}")
+        return {
+            "reply": "⚠️ Rate Limit Exceeded: You have sent too many messages in a short time. Please wait a minute before sending another message.",
+            "frustration_score": 0.0,
+            "escalate": False
+        }
+    
+    request_history_by_ip[ip].append(now)
+    
+    # Periodic cleanup of dict keys
+    if len(request_history_by_ip) > 1000:
+        for ip_addr, timestamps in list(request_history_by_ip.items()):
+            cleaned = [t for t in timestamps if now - t < RATE_LIMIT_WINDOW]
+            if not cleaned:
+                del request_history_by_ip[ip_addr]
+            else:
+                request_history_by_ip[ip_addr] = cleaned
+
     if not api_key:
         return {
             "reply": "Configuration Error: GEMINI_API_KEY is not set in the backend environment. Please check your .env file.",
@@ -137,7 +170,7 @@ async def chat(request: ChatRequest):
             "escalate": False
         }
 
-    if not request.history:
+    if not chat_request.history:
         return {
             "reply": "Hello! How can I help you today?",
             "frustration_score": 0.0,
@@ -146,8 +179,10 @@ async def chat(request: ChatRequest):
 
     # Format history for Gemini SDK
     # Roles must be "user" or "model"
+    # Keep only the last 10 messages of history to optimize token usage and resource utilization
     formatted_history = []
-    for msg in request.history:
+    truncated_history = chat_request.history[-10:]
+    for msg in truncated_history:
         role = "model" if msg.role == "assistant" else "user"
         formatted_history.append({
             "role": role,
